@@ -383,9 +383,12 @@ Item {
     var name = entry && entry.icon ? String(entry.icon) : ""
     if (!name) {
       // No entry: the class itself is the best guess at an icon name, and its
-      // trailing segment ("org.omarchy.btop" -> "btop") the next best.
+      // trailing segment ("org.omarchy.btop" -> "btop") the next best. The
+      // class is client-chosen, so it is used only as a themed icon name; a
+      // path or URL in it gets the generic icon instead of being loaded.
       var candidates = DockModel.candidateIds(fallbackId)
-      name = candidates.length > 0 ? candidates[candidates.length - 1] : ""
+      var guess = candidates.length > 0 ? candidates[candidates.length - 1] : ""
+      name = DockModel.isIconName(guess) ? guess : ""
     }
     if (root.appLibrary && typeof root.appLibrary.iconSource === "function")
       return root.appLibrary.iconSource(name)

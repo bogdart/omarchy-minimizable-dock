@@ -47,6 +47,14 @@ function hostOf(token) {
   return value.split("_")[0]
 }
 
+// A freedesktop icon name never holds a path separator or a URL scheme. A
+// window's class is chosen by the client, so when it stands in for an icon
+// name it may only select a themed icon, never a file for the shell to load.
+function isIconName(value) {
+  var name = String(value === undefined || value === null ? "" : value)
+  return name.length > 0 && !/[\/\\:]/.test(name)
+}
+
 // Ids worth trying against the desktop-entry index for a window class, most
 // specific first. A reverse-DNS class such as "org.omarchy.btop" is also tried
 // as its trailing segment, which is usually the entry id ("btop").
