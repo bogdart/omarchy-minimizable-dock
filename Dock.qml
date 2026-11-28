@@ -1439,7 +1439,7 @@ Item {
       }
     }
 
-    visible: !root.hidden && !remapGuard.remapping && root.items.length > 0
+    visible: !root.hidden && root.items.length > 0
     color: "transparent"
     surfaceFormat.opaque: false
     WlrLayershell.namespace: "omarchy-dock"
@@ -1468,11 +1468,6 @@ Item {
       item: dockWindow.revealed ? hitArea : triggerArea
 
       Region { item: triggerArea }
-    }
-
-    ScreenMoveRemap {
-      id: remapGuard
-      window: dockWindow
     }
 
     Component.onCompleted: root.registerPanel(dockWindow)
