@@ -149,7 +149,6 @@ The dock reads its own entry in `~/.config/omarchy/shell.json` under
   "position": "bottom",
   "autohide": true,
   "iconSize": 40,
-  "monochrome": true,
   "pinned": ["com.mitchellh.ghostty", "chromium"]
 }
 ```
@@ -162,7 +161,7 @@ The dock reads its own entry in `~/.config/omarchy/shell.json` under
 | `showInFullscreen` | `false` | let the dock come up over a fullscreen window |
 | `iconSize` | `40` | icon size in logical pixels, 20 to 96 |
 | `opacity` | `0.92` | background opacity |
-| `monochrome` | `true` | redraw icons in one theme colour. `false` uses the apps' own icons |
+| `monochrome` | `auto` | redraw icons in one theme colour. `auto` leaves alone the icons Omarchy's icon set already draws in the theme's colours and tints the rest; `true` tints every icon; `false` uses the icons as they are |
 | `monochromeColor` | `frame` | which colour to use, `frame` or `foreground` |
 | `onlyCurrentWorkspace` | `false` | show only windows on the current workspace. Minimized windows always show |
 | `appsButton` | `true` | show the app menu button |

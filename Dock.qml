@@ -78,9 +78,20 @@ Item {
   readonly property int iconSize: Math.max(20, Math.min(96, Math.round(Number(setting("iconSize", 40)) || 40)))
   readonly property bool onlyCurrentWorkspace: setting("onlyCurrentWorkspace", false) === true
   readonly property bool showAppsButton: setting("appsButton", true) !== false
-  // Icons redrawn in the theme's own two colours (see icon-mono.sh). Off
-  // shows every app's icon as shipped.
-  readonly property bool monochrome: setting("monochrome", true) !== false
+  // Icons redrawn in the theme's own two colours (see icon-mono.sh).
+  //   "auto" (default) tints only the icons Omarchy has not: since 4.6 it
+  //          draws its icon set in the theme's colours itself, and tinting
+  //          those again muddies them, but apps the set has no drawing for
+  //          (and web apps) still come in their own colours.
+  //   true   tints every icon, Omarchy's drawings included.
+  //   false  shows every icon as the icon set or the app ships it.
+  readonly property string monochromeMode: {
+    var value = setting("monochrome", "auto")
+    if (value === true || value === "all") return "all"
+    if (value === false || value === "off") return "off"
+    return "auto"
+  }
+  readonly property bool monochrome: monochromeMode !== "off"
   // Which colour the icons are drawn in: "frame" (the card's border colour,
   // so icons read as one piece with the dock) or "foreground" (the theme's
   // text colour).
@@ -480,6 +491,7 @@ Item {
     }
     root.monoCollected = ({})
     root.monoRunDir = root.monoCacheDir
+    monoProcess.environment = { ICON_MONO_SKIP_OMARCHY: root.monochromeMode === "auto" ? "1" : "" }
     monoProcess.command = ["bash", root.monoScript, root.monoCacheDir, hex(root.monoDark), hex(root.monoLight), String(root.monoPx)].concat(sources)
     monoProcess.running = true
   }
@@ -501,7 +513,12 @@ Item {
     interval: 400
     onTriggered: root.requestMono(Object.keys(root.iconsByKey).map(function(k) { return root.iconsByKey[k] }))
   }
-  onMonochromeChanged: {
+  // Switching between "auto" and "all" changes which icons get a rendering,
+  // so what was remembered for the other mode no longer holds.
+  onMonochromeModeChanged: {
+    root.monoBySource = ({})
+    root.monoQueue = ({})
+    root.monoRerun = false
     if (root.monochrome)
       root.requestMono(Object.keys(root.iconsByKey).map(function(k) { return root.iconsByKey[k] }))
   }
@@ -605,6 +622,15 @@ Item {
   // is changing it and wants to see the change land.
   onPinnedChanged: { root.publishBypass = true; root.scheduleRebuild() }
   onAliasesChanged: { root.resolveCache = ({}); root.scheduleRebuild() }
+  // Omarchy 4.6 redraws its icon set in the theme's colours after every theme
+  // switch and bumps the app library's revision, which goes on those icons'
+  // URLs. Resolved icons carry the old revision until they are looked up
+  // again, so the dock would keep showing the previous theme's drawings.
+  Connections {
+    target: root.appLibrary
+    ignoreUnknownSignals: true
+    function onThemeRevisionChanged() { root.resolveCache = ({}); root.scheduleRebuild() }
+  }
   onIgnoredClassesChanged: root.scheduleRebuild()
   onOnlyCurrentWorkspaceChanged: root.scheduleRebuild()
   onShowAppsButtonChanged: root.scheduleRebuild()

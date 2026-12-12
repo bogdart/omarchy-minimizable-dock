@@ -15,11 +15,19 @@
 #
 # For every source that ends up with a rendering, one line is printed:
 #
-#   <source><TAB><rendered-png-path>
+#   <source><TAB><rendered-png-path>?v=<mtime>
+#
+# The ?v= query changes whenever the rendering does, so the dock's image
+# cache never holds on to an older one.
 #
 # Sources that cannot be rendered (no file, unsupported scheme, a converter
 # failure) print nothing and the dock falls back to the original icon. The
 # exit status is always 0: a broken icon must not take the whole batch down.
+#
+# With ICON_MONO_SKIP_OMARCHY=1 in the environment, icons Omarchy has already
+# drawn in the theme's colours (its icon set, linked from the user's icon dir
+# into ~/.local/state/omarchy/current/icons) print nothing, so the dock shows
+# them as they are and tints only the rest.
 #
 # Needs ImageMagick (`magick`); SVG sources also use `rsvg-convert` when it is
 # available and ImageMagick's own RSVG delegate otherwise.
@@ -150,13 +158,34 @@ resolve_icon_name() {
   return 1
 }
 
+# The rendering's path with its modification time on it as a query, so an
+# icon re-rendered in place under the same name is a new URL to the dock and
+# its image cache loads it instead of showing the previous rendering.
+skip_omarchy=${ICON_MONO_SKIP_OMARCHY:-}
+omarchy_drawn="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/current/icons/"
+is_omarchy_drawn() {
+  local real
+  real=$(readlink -f -- "$1" 2>/dev/null) || return 1
+  [[ $real == "$omarchy_drawn"* ]]
+}
+
+versioned() {
+  printf '%s?v=%s' "$1" "$(stat -c %.9Y -- "$1" 2>/dev/null || echo 0)"
+}
+
 for source in "$@"; do
-  path=$source
+  # Omarchy 4.6 puts "?theme=<revision>" on the icons it redraws in place on
+  # every theme switch, to make images reload. That is not part of the file's
+  # name, so it is dropped for the lookup and for the cache name: one
+  # rendering per icon, re-rendered when the redrawn source is newer.
+  path=${source%%[?#]*}
   # Cache entries are named after the source as the dock phrased it, so a
   # themed name maps to the same file every time without a lookup first.
-  out="$cache/$(printf '%s' "$source" | sed 's|.*/||; s/\.\(png\|svgz\?\)$//; s/[^A-Za-z0-9._-]/_/g')-$(printf '%s' "$source" | md5sum | cut -c1-10).png"
-  if [[ -f $out && $source == image://* ]]; then
-    printf '%s\t%s\n' "$source" "$out"
+  out="$cache/$(printf '%s' "$path" | sed 's|.*/||; s/\.\(png\|svgz\?\)$//; s/[^A-Za-z0-9._-]/_/g')-$(printf '%s' "$path" | md5sum | cut -c1-10).png"
+  # A themed name is only known to be Omarchy's once it is resolved, so the
+  # shortcut is off while those are being skipped.
+  if [[ -z $skip_omarchy && -f $out && $path == image://* ]]; then
+    printf '%s\t%s\n' "$source" "$(versioned "$out")"
     continue
   fi
   case $path in
@@ -166,6 +195,7 @@ for source in "$@"; do
     *) continue ;;  # qrc:, another provider, a bare name — nothing to read
   esac
   [[ -f $path ]] || continue
+  [[ -n $skip_omarchy ]] && is_omarchy_drawn "$path" && continue
 
   if [[ ! -f $out || $path -nt $out ]]; then
     tmp=$(mktemp "$cache/.mono.XXXXXX") || continue
@@ -193,7 +223,7 @@ for source in "$@"; do
     fi
   fi
 
-  printf '%s\t%s\n' "$source" "$out"
+  printf '%s\t%s\n' "$source" "$(versioned "$out")"
 done
 
 # Housekeeping: every theme, ink, contrast, and size ever shown leaves its own
